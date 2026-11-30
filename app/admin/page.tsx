@@ -26,6 +26,7 @@ const STATUS_LABELS: Record<string, string> = {
 export default function AdminPage() {
   const [tab, setTab] = useState<"overview" | "verification" | "reports" | "users" | "listings" | "settings" | "audit">("overview");
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [stats, setStats] = useState<Record<string, number | null> | null>(null);
   const [msg, setMsg] = useState(""); const [error, setError] = useState("");
   const [aiOn, setAiOn] = useState(true);
   // Admin password gate: /admin shows the password bar first. The dashboard
@@ -49,6 +50,7 @@ export default function AdminPage() {
   useEffect(() => {
     if (auth !== "authed") return;
     fetch("/api/admin/queue").then((r) => r.json()).then((j) => { if (Array.isArray(j.items)) setQueue(j.items); }).catch(() => {});
+    fetch("/api/admin/stats", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j && j.stats) setStats(j.stats); }).catch(() => {});
   }, [auth]);
   async function submitPassword(e: React.FormEvent) {
     e.preventDefault();
@@ -157,10 +159,10 @@ export default function AdminPage() {
 
       {tab === "overview" && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[["Total users", "—"], ["Verified students", "—"], ["Pending reviews", String(queue.length)], ["Active listings", "—"], ["Active jobs", "—"], ["Reports awaiting action", "—"], ["Suspended users", "0"], ["Audit entries", "—"]].map(([label, v]) => (
+          {([["Total users", "totalUsers"], ["Verified students", "verifiedStudents"], ["Pending reviews", "pendingReviews"], ["Active listings", "activeListings"], ["Active jobs", "activeJobs"], ["Reports awaiting action", "openReports"], ["Suspended users", "suspendedUsers"], ["Audit entries", "auditEntries"]] as const).map(([label, key]) => [label, key === "pendingReviews" && (stats?.[key] == null) ? String(queue.length) : (stats?.[key] == null ? "—" : String(stats[key]))]).map(([label, v]) => (
             <div key={label} className="rounded-2xl border border-line bg-white p-5 shadow-card"><p className="text-sm text-ink-muted">{label}</p><p className="mt-1 text-2xl font-bold text-ink">{v}</p></div>
           ))}
-          <p className="text-sm text-ink-muted sm:col-span-2 lg:col-span-4">Live numbers appear once Hustly is connected to its Supabase database and the first admin account is created through the secure bootstrap process.</p>
+          {stats ? null : <p className="text-sm text-ink-muted sm:col-span-2 lg:col-span-4">Loading live numbers…</p>}
         </div>
       )}
       {tab === "verification" && (
